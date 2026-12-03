@@ -4,7 +4,19 @@ sealed class PiercingPlunge(BossModule module) : Components.RaidwideCast(module,
 sealed class SurgingCurrent(BossModule module) : Components.SimpleAOEs(module, (uint)AID.SurgingCurrent, new AOEShapeCone(60f, 45f.Degrees()));
 sealed class AquaBall(BossModule module) : Components.SimpleAOEs(module, (uint)AID.AquaBall, 5f);
 sealed class Hydrocannon(BossModule module) : Components.BaitAwayIcon(module, new AOEShapeRect(70f, 3f), (uint)IconID.TankLaserLockon, (uint)AID.Hydrocannon);
-sealed class HydrobulletSpread(BossModule module) : Components.SpreadFromCastTargets(module, (uint)AID.HydrobulletSpread, 15f);
+sealed class HydrobulletSpread(BossModule module) : Components.SpreadFromCastTargets(module, (uint)AID.HydrobulletSpread, 15f)
+{
+    private readonly HydrobulletAssignments _assignments = new(module);
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var firstZone = hints.ForbiddenZones.Count;
+        base.AddAIHints(slot, actor, assignment, hints);
+        var numZones = hints.ForbiddenZones.Count - firstZone;
+        if (EnableHints && _assignments.AddAIHints(actor, ActiveSpreads, hints))
+            hints.ForbiddenZones.RemoveRange(firstZone, numZones);
+    }
+}
 sealed class AlluringOrder(BossModule module) : Components.StatusDrivenForcedMarch(module, 3f, default, (uint)SID.AboutFace, (uint)SID.LeftFace, (uint)SID.RightFace)
 {
     // draw expected AOE after forced march ends for other players?
@@ -45,6 +57,7 @@ sealed class TidalSpout(BossModule module) : Components.StackWithCastTargets(mod
 }
 sealed class Hydrobullet(BossModule module) : Components.SpreadFromCastTargets(module, (uint)AID.Hydrobullet, 15f)
 {
+    private readonly HydrobulletAssignments _assignments = new(module);
     private BitMask _targets = default;
     private DateTime _activation = default;
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -88,6 +101,9 @@ sealed class Hydrobullet(BossModule module) : Components.SpreadFromCastTargets(m
     }
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        if (_assignments.AddAIHints(actor, ActiveSpreads, hints))
+            return;
+
         if (!_targets[slot])
             return;
 
